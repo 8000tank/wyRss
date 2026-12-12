@@ -37,7 +37,7 @@ tests/
 1. **拉取** — `ReadwiseClient.list_documents_by_buckets` 按多桶配置（category@location:max）拉取并按 document id 去重；无桶配置时回退到单桶路径
 2. **过滤** — `filter_articles`：时间窗口 + 发布日期新鲜度 + 邮件噪音 + URL 去重
 3. **预评分多样性** — `select_diverse_candidates`：按 (topic, source, author) 贪心均衡缩减 LLM 调用量
-4. **LLM 评分** — `score_articles`：并发调用 LLM，prompt 包含内容类型标签（newsletter / research / rss-news 等）；校验必需字段，缺失时回退到 50 分
+4. **LLM 评分** — `score_articles` 并发评分。请求超时或收到 HTTP 502、503、504、529 时，`LLMClient.chat` 等待 2 秒后重试一次。评分仍失败或缺失必需字段时回退到 50 分。
 5. **终选多样性** — `_apply_diversity`：site + author 双维度硬约束（`DIGEST_MAX_PER_SITE` / `DIGEST_MAX_PER_AUTHOR`）
 6. **渲染** — 输出 Markdown 到 `output/` 目录
 
@@ -76,3 +76,5 @@ uv run pytest tests/integration/         # 仅集成测试
 ## 诊断脚本说明
 
 `scripts/dry_run_diagnostic.py` 调用真实 Readwise API，用确定性假 LLM（所有分数固定 80）跑完全流水线，输出三阶段分布表并运行 6 项自检。Exit 0 = 全部通过，Exit 1 = 有失败项（多数反映上游条件而非代码问题）。
+
+版本号：v1.1（2026-12-12，补充模型请求重试规则）

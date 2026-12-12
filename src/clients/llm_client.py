@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import threading
+import time
 from typing import Any
 
 import requests
@@ -52,11 +54,25 @@ class LLMClient:
         }
         request_body.update(self.extra_body)
 
-        response = self._get_session().post(
-            f"{self.base_url}/chat/completions",
-            timeout=self.timeout_seconds,
-            json=request_body,
-        )
+        session = self._get_session()
+        for attempt in range(2):
+            try:
+                response = session.post(
+                    f"{self.base_url}/chat/completions",
+                    timeout=self.timeout_seconds,
+                    json=request_body,
+                )
+            except requests.Timeout:
+                if attempt:
+                    raise
+                reason = f"超时（{self.timeout_seconds} 秒）"
+            else:
+                if attempt or response.status_code not in (502, 503, 504, 529):
+                    break
+                reason = f"HTTP {response.status_code}"
+            logging.warning("模型 %s 请求%s，2 秒后重试一次", self.model, reason)
+            time.sleep(2)
+
         response.raise_for_status()
         payload = response.json()
         return payload["choices"][0]["message"]["content"].strip()
